@@ -1,6 +1,8 @@
 # dsh-todo-keepalive
 
-A always-visible **step checklist** for DeepSeekRuntime (DSH): while the AI works, a card above the input box shows how many steps are done and which one is running.
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="MIT license"></a>
+
+An always-visible **step checklist** for DeepSeekRuntime (DSH): while the AI works, a card above the input box shows how many steps are done and which one is running.
 
 [中文](./README.md)
 
@@ -85,4 +87,6 @@ Disable and remove it from the Plugins page. For a manual install, delete the `t
 
 ## License
 
-MIT
+[MIT](./LICENSE) © 2026 Genrix01
+
+Use it however you like — commercial use, modification and redistribution are all fine; just keep the copyright notice. Full text in [LICENSE](./LICENSE).

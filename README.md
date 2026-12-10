@@ -1,5 +1,7 @@
 # 实施步骤清单（dsh-todo-keepalive）
 
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="MIT license"></a>
+
 给 DSH 装一个常驻的「实施步骤清单」：AI 干活时，输入框上方一直显示**做到第几步、还剩几步**，做完一步划掉一步。
 
 ## 长什么样
@@ -89,7 +91,9 @@ DSH 每开一轮对话，会把清单清空。插件在每轮开始的那一刻�
 
 ## 许可
 
-MIT
+[MIT](./LICENSE) © 2026 Genrix01
+
+随便用：商用、修改、再发布都可以，唯一要求是保留版权声明。完整条款见 [LICENSE](./LICENSE)。
 
 ---
 
