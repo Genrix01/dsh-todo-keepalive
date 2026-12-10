@@ -1,7 +1,7 @@
 {
   "name": "dsh-todo-keepalive",
   "version": "0.2.1",
-  "description": "Keep DeepSeekRuntime's todo checklist alive across turns, render it expanded by default, and nudge sessions that start real work without ever writing a plan.",
+  "description": "An always-visible step checklist for DSH: it stays on screen across turns, is expanded by default, and one step gets ticked off at a time.",
   "type": "module",
   "main": "index.js",
   "exports": {

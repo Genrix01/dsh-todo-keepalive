@@ -1,107 +1,87 @@
 # dsh-todo-keepalive
 
-A DeepSeekRuntime (DSH) plugin that keeps the todo checklist alive across turns, renders it **expanded by default**, and nudges a session that starts real work without ever writing a plan.
+A always-visible **step checklist** for DeepSeekRuntime (DSH): while the AI works, a card above the input box shows how many steps are done and which one is running.
 
 [中文](./README.md)
 
-## The two problems it fixes
+## What it looks like
 
-1. **The projection is cleared every turn.** `@deepseek-ai/dsh-tool-todo` registers a `todos` projection with this rule:
+```text
+Task 2/4                  done 2 · running 1 · pending 1
 
-   ```js
-   if (event.type === 'todo/write') return event.data.todos
-   if (event.type === 'turn/start') return null   // ← cleared on every new turn
-   ```
+✓  Check local environment
+●  Analyse the core modules        ← the step running now
+○  Write the scheduling logic
+○  Run the tests
+```
 
-   So the checklist above the composer only survives from "the model wrote it" until "you press send". By the time you look, it is already gone.
+Expanded by default — no clicking.
 
-2. **The built-in panel is collapsed by default** (`useState(true)` in the shipped bundle), so even a live plan shows as one thin line.
+## The problem it fixes
 
-## What it does
+DSH's built-in checklist has two flaws:
 
-**Host half (`index.js`)**
+1. **It does not survive a turn.** The moment you press enter, the list is cleared, so you almost never see it.
+2. **It is collapsed by default.** Even when it exists, it is one thin line you have to open.
 
-- remembers the last `todo/write` payload per session and re-appends it once at the start of each turn — a session event, not a tool call, so the transcript gains no rows and the model sees nothing;
-- memory is file-backed (`~/.dsh/todo-keepalive/state.json`), so HMR reloads, profile recomposes and app restarts do not lose it;
-- a fully completed plan is dropped instead of being resurrected forever;
-- keeps at most 50 sessions (LRU).
-
-**Nudge half (`enforce`, on by default)**
-
-A session that has run ≥6 successful top-level tool calls, at least one of them non-read-only, and has never written a plan, receives **one** `notice` message before its next step. Read-only investigation is never nudged. It **never writes the plan itself** — a plan invented by a plugin is fake progress.
-
-**Client half (`client.js`)**
-
-- registers the same `conversation.input.dock` slot with the same `id: 'todo'` at `priority: -1`, which shadows the built-in collapsed panel instead of duplicating it;
-- renders an expanded card: header `任务 N/M` plus per-status counts, then one row per step with ✓ / ● (pulsing) / ○;
-- all sizes in `em` and all surfaces from DSH design tokens (`--dsh-composer-*`, `--dsw-*`), so it follows the theme's font size and aligns with the composer instead of floating off to one side;
-- `aria-expanded`, a screen-reader status word per row, and no pulsing under `prefers-reduced-motion`.
+With this plugin the list stays on screen, stays expanded, and survives every new turn.
 
 ## Install
 
+**Option 1 — the UI (recommended)**
+
+1. Sidebar → **Plugins**
+2. **Add plugin** → type `dsh-todo-keepalive` → install
+3. Enable it
+4. **Refresh the page** (`Ctrl+Shift+R`) — without this you still see the old UI
+
+**Option 2 — CLI**
+
 ```powershell
-# from npm (recommended)
 dsh plugin add dsh-todo-keepalive
-
-# or from a git checkout / local folder
-dsh plugin add https://github.com/<you>/dsh-todo-keepalive
 ```
 
-Manual install (what the command does under the hood):
+Then refresh the page as well.
 
-```yaml
-# ~/.dsh/profiles/<profile>/cordis.patch.yml
-- insert:
-    - id: todo-keepalive
-      name: dsh-todo-keepalive
-```
+## Installed it, but there is no checklist?
 
-```powershell
-New-Item -ItemType Junction `
-  -Path "$env:USERPROFILE\.dsh\profiles\desktop\node_modules\dsh-todo-keepalive" `
-  -Target "<this folder>"
-```
+**The checklist is written by the AI, not by this plugin.** The plugin only keeps an existing list alive and expanded; it never invents one, because an invented list is fake progress.
 
-Profiles with HMR enabled reload the patch live. **The client half needs one browser refresh** (`Ctrl+Shift+R`).
+So you need both:
 
-## Configuration
+- a **multi-step task** (e.g. "change three files and run the tests"), not a one-line question;
+- the AI deciding to write the steps first. Most models do on multi-step work, but not always.
 
-Environment variables (set them before launching DSH):
+If the AI starts changing things and never writes a list, the plugin **nudges it once** per session. On by default; see below to turn it off.
+
+## Optional settings
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `TODO_KEEPALIVE_ENFORCE` | `on` | `0` disables the nudge |
-| `TODO_KEEPALIVE_MIN_CALLS` | `6` | tool calls before nudging |
-| `TODO_KEEPALIVE_REQUIRE_WRITE` | `on` | `0` also nudges read-only sessions |
-| `DSH_TODO_KEEPALIVE_DIR` | `~/.dsh/todo-keepalive` | state + trace directory (tests use it) |
+| `TODO_KEEPALIVE_ENFORCE` | on | `0` disables the nudge |
+| `TODO_KEEPALIVE_MIN_CALLS` | 6 | tool calls before nudging |
+| `TODO_KEEPALIVE_REQUIRE_WRITE` | on | `0` also nudges read-only sessions |
 
-## Companion: a global checklist discipline
+Set them as environment variables before starting DSH.
 
-The plugin makes an existing plan visible and persistent; it does not make a model *want* a plan. Pair it with a user-global instruction file so every workspace (including future ones) inherits the habit — DSH loads `$DSH_HOME/AGENTS.md` before the project chain:
+## How it works
 
-```markdown
-**必须建清单**（满足任一即建）：
-- 用户一次提出 3 条以上不同要求；
-- 需要交付 2 个以上产物（文件、报告、补丁）；
-- 预计要读多个文件才能决定怎么改。
+(for people reading the code)
 
-**判断依据是任务本身，不是你能不能一把梭。**
-```
+DSH clears the checklist at the start of every turn. The plugin writes the previous list back at that exact moment, and replaces the built-in collapsed panel with an expanded card.
 
-## Tests
-
-```bash
-node test.mjs
-```
-
-13 assertions covering: persistence, one restore per turn, reload survival, finished-plan drop, LRU cap, nudge once after real work, no nudge for read-only work, no nudge after a plan exists, and read-only sessions never aborting a step.
+About 400 lines, no third-party dependencies.
 
 ## Known limits
 
-- three states only (`pending` / `in_progress` / `completed`); `skipped` / `failed` are the host schema's, not ours;
-- the card lives above the composer, not inline in the transcript — that needs a change in `ui-conversation` itself;
-- UI strings are Chinese only;
-- plan text is written to `~/.dsh/todo-keepalive/state.json` (local, plaintext).
+- Three states only: pending, running, done. No "failed" or "skipped" — that is DSH's own model.
+- The card sits **above the input box**, not inside the transcript.
+- UI text is Chinese only.
+- Plan text is stored locally in `~/.dsh/todo-keepalive/state.json` (plain text).
+
+## Uninstall
+
+Disable and remove it from the Plugins page. For a manual install, delete the `todo-keepalive` entry from the profile's `cordis.patch.yml` and remove `~/.dsh/todo-keepalive`.
 
 ## License
 

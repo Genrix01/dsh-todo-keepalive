@@ -1,67 +1,96 @@
-# dsh-todo-keepalive
+# 实施步骤清单（dsh-todo-keepalive）
 
-让 DSH 的 todo 清单跨轮次活着，并默认展开。
+给 DSH 装一个常驻的「实施步骤清单」：AI 干活时，输入框上方一直显示**做到第几步、还剩几步**，做完一步划掉一步。
 
-## 它修的两个问题
+## 长什么样
 
-1. **投影每轮清零。** `dsh-tool-todo` 的投影规则里有一行 `turn/start → null`，所以输入框上方那条进度只活到「模型写完 → 你按下发送」。你看的时候它已经没了。
-2. **默认折叠。** 自带 dock 是 `useState(true)`，永远以折叠态出现。那是打包产物里的硬编码，配置改不到，只能由客户端插件遮蔽替换。
+输入框上方多一张卡片：
 
-## 它做什么
+```text
+任务 2/4                  已完成 2 · 进行中 1 · 待处理 1
 
-**Host 半（index.js）**
-
-- 监听 `session/event`，记住每个会话最后一次 `todo/write` 的整份清单；
-- 每轮第一次 `agent/pre-step` 时把清单原样补写回会话（`todo/write` 会话事件，不是工具调用：对话流里不多一行，模型看不到，不耗 token）；
-- 记忆落盘在 `~/.dsh/todo-keepalive/state.json`，所以插件重载、profile 重组、应用重启都不失忆；
-- 全项已完成的清单**不再续挂**（干完就退场，不会留一张 100% 的卡挂在后面每一轮）；
-- 记忆按会话 id 存，最多保留 50 个会话，超出淘汰最久未写的。
-
-**Client 半（client.js）**
-
-- 注册 `conversation.input.dock` 的同名同 id 条目、`priority: -1`，遮蔽自带的折叠版（不会出现两条清单）；
-- 卡片默认展开：头部「任务 N/M」「已完成 a · 进行中 b · 待处理 c」，逐项 ✓ / ●（脉冲）/ ○；
-- 尺寸全部用 `em`，跟随宿主的 ui-theme 字号；卡片最宽 44em，列表超长时在卡内滚动（38vh 封顶）；
-- 无障碍：`aria-expanded`、每行一个对屏幕阅读器可见的状态词；`prefers-reduced-motion` 下关闭脉冲。
-
-## enforce：动手不动清单就提醒一次
-
-默认开启。判据（全满足才提醒）：
-
-- 本会话已产生 **≥6 次**成功的顶层工具调用（`TODO_KEEPALIVE_MIN_CALLS` 可调）；
-- 其中至少一次**不是只读工具**（read/glob/grep/web_*/list_*/ask_user_question 之外的都算，`TODO_KEEPALIVE_REQUIRE_WRITE=0` 可关掉这条）；
-- 本会话**从未**写过 `todo_write`；
-- 每个会话只提醒**一次**。
-
-提醒是一条 `user` 角色、来源 `plugin:dsh-todo-keepalive` 的 notice 消息，内容包含「如果这件事确实只有一两步，忽略本条，不必为了响应提醒而造清单」——避免把纪律变成刷单。
-
-它**绝不自动写清单**：清单必须模型自己写，否则就是假进度。
-
-| 环境变量 | 默认 | 含义 |
-|---|---|---|
-| `TODO_KEEPALIVE_ENFORCE` | `on` | `0` 关闭提醒 |
-| `TODO_KEEPALIVE_MIN_CALLS` | `6` | 触发阈值 |
-| `TODO_KEEPALIVE_REQUIRE_WRITE` | `on` | `0` 时纯只读会话也会被提醒 |
-
-## 已知边界
-
-- 只能表达三态：`pending / in_progress / completed`，没有 skipped / failed——那是宿主 schema，插件不碰。
-- 位置在**输入框上方**（composer dock），不在对话流里；后者要改 `ui-conversation` 的客户端源码。
-- 文案硬编码中文，不跟随界面语言。
-- 清单正文会写进 `state.json`（本地 home 目录），介意的话每次用完删掉该文件即可。
-
-## 安装
-
-```powershell
-New-Item -ItemType Junction -Path "$env:USERPROFILE\.dsh\profiles\desktop\node_modules\dsh-todo-keepalive" -Target "<本目录>"
-# 在 profile 的 cordis.patch.yml 追加：
-#   - insert:
-#       - id: todo-keepalive
-#         name: dsh-todo-keepalive
+✓  检查本地环境与依赖
+●  分析核心模块与接口        ← 正在做这一步
+○  编写任务调度逻辑
+○  运行单元测试与构建
 ```
 
-启用了 HMR 的桌面/Web 组合会热重载 patch；客户端半需要浏览器刷新一次。
+默认展开，不用点。
+
+## 它解决什么毛病
+
+DSH 自带的任务清单有两个问题：
+
+1. **活不过一轮。** 你按下回车的那一刻，清单就被清空了。所以你几乎永远看不到它。
+2. **默认是收起来的。** 就算碰巧看到，也只是细成一行，得手动点开。
+
+装了这个插件：清单会一直挂着、默认展开，跨轮次不消失。
+
+## 怎么装
+
+**方法一（图形界面，推荐）**
+
+1. 左侧栏点「插件」
+2. 点「添加插件」，输入 `dsh-todo-keepalive`，安装
+3. 启用它
+4. **刷新页面**（`Ctrl+Shift+R`）——这一步不能省，不刷新还是老样子
+
+**方法二（命令行）**
+
+```powershell
+dsh plugin add dsh-todo-keepalive
+```
+
+然后同样刷新页面。
+
+## 装完了，为什么没看到清单？
+
+**因为清单是 AI 自己列的，不是插件编的。**
+
+插件只负责两件事：让已有的清单别消失、把它展开。它不会凭空造一份——那样就成了假进度。
+
+所以要有清单，得同时满足：
+
+- 你给的是**多步任务**（比如"改三个文件并跑测试"），不是一句话问答；
+- AI 决定先列步骤。多数模型在多步任务时会列，但不是百分百。
+
+如果 AI 已经开始动手改东西、却一直没列清单，插件会**提醒它一次**（每个会话最多一次）。这个提醒默认开着，不喜欢可以关。
+
+## 可选设置
+
+装好就够用了，下面三个是给想调的人：
+
+| 设置 | 默认 | 作用 |
+|---|---|---|
+| `TODO_KEEPALIVE_ENFORCE` | 开 | 设成 `0` 关掉"提醒 AI 列清单" |
+| `TODO_KEEPALIVE_MIN_CALLS` | 6 | AI 用了几次工具后才开始提醒 |
+| `TODO_KEEPALIVE_REQUIRE_WRITE` | 开 | 设成 `0` 时，纯查询任务也会被提醒 |
+
+设法是启动 DSH 之前设成环境变量。
+
+## 它是怎么做到的
+
+（给想看代码的人）
+
+DSH 每开一轮对话，会把清单清空。插件在每轮开始的那一刻，把上一轮的清单原样写回去；再把默认收起的那个面板，换成一张默认展开的卡片。
+
+全部代码约 400 行，没有任何第三方依赖。
+
+## 已知限制
+
+- 只有三种状态：待处理、进行中、已完成。没有"失败"和"跳过"——那是 DSH 本身的限制。
+- 卡片在**输入框上方**，不在对话流里。
+- 只有中文文案。
+- 清单内容会存在本地文件 `~/.dsh/todo-keepalive/state.json`，纯文本。
 
 ## 卸载
 
-删掉 patch 里那段与 node_modules 里的链接，并删除 `~/.dsh/todo-keepalive`。
+在插件页里停用并卸载即可。手动装的话，删掉 profile 的 `cordis.patch.yml` 里那段 `todo-keepalive`，再删掉 `~/.dsh/todo-keepalive` 目录。
+
+## 许可
+
+MIT
+
+---
+
+English: [README.en.md](./README.en.md)
