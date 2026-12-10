@@ -1,0 +1,60 @@
+{
+  "name": "dsh-todo-keepalive",
+  "version": "0.2.1",
+  "description": "Keep DeepSeekRuntime's todo checklist alive across turns, render it expanded by default, and nudge sessions that start real work without ever writing a plan.",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "deepseek-runtime",
+    "plugin",
+    "todo",
+    "checklist",
+    "progress",
+    "cordis"
+  ],
+  "license": "MIT",
+  "author": "dsh-todo-keepalive contributors",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YOUR_GITHUB_USER/dsh-todo-keepalive.git"
+  },
+  "homepage": "https://github.com/YOUR_GITHUB_USER/dsh-todo-keepalive#readme",
+  "bugs": {
+    "url": "https://github.com/YOUR_GITHUB_USER/dsh-todo-keepalive/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node test.mjs",
+    "lint": "node --check index.js && node --check client.js"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "id": "dsh-todo-keepalive",
+    "name": "todo keepalive",
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
+}
