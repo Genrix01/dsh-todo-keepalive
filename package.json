@@ -16,7 +16,8 @@
     "README.en.md",
     "CHANGELOG.md",
     "CONTRIBUTING.md",
-    "LICENSE"
+    "LICENSE",
+    "test.mjs"
   ],
   "keywords": [
     "dsh",
